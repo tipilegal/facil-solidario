@@ -1,0 +1,96 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publica imagem
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/facil-solidario:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/facil-solidario:${{ github.sha }}
+
+  homologacao:
+    name: Homologacao e DAST
+    runs-on: ubuntu-latest
+    needs: publish
+    environment: homologacao
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sobe o ambiente de homologacao
+        run: |
+          cp .env.example .env
+          sed -i 's|^SENDGRID_API_KEY=$|SENDGRID_API_KEY=SG.homologacao-sem-envio-real|' .env
+          sed -i 's|^SENDGRID_API_EMAIL=$|SENDGRID_API_EMAIL=noreply@homologacao.local|' .env
+          docker compose up -d --build
+
+      - name: Aguarda a aplicacao responder
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/ > /dev/null; then
+              echo "Aplicacao disponivel"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs --no-color
+          exit 1
+
+      - name: Estado dos containers
+        run: docker compose ps
+
+      - name: OWASP ZAP baseline
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: http://localhost:3000
+          cmd_options: '-a -I -j'
+          fail_action: false
+
+      - name: Logs do ambiente
+        if: always()
+        run: docker compose logs --no-color > homologacao.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: homologacao-log
+          path: homologacao.log
+
+      - name: Derruba o ambiente
+        if: always()
+        run: docker compose down -v
+
+  producao:
+    name: Deploy producao
+    runs-on: ubuntu-latest
+    needs: homologacao
+    environment: producao
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publica a versao aprovada
+        run: |
+          echo "Imagem aprovada: ${{ secrets.DOCKERHUB_USERNAME }}/facil-solidario:${{ github.sha }}"
+          echo "Ambiente de producao protegido por aprovacao manual."
+          echo "O deploy efetivo depende da infraestrutura provisionada na Parte 2."
