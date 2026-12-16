@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: facil-solidario-config
+  namespace: facil-solidario
+data:
+  PORT: "3000"
+  DB_HOST: "mysql.facil-solidario.svc.cluster.local"
+  DB_PORT: "3306"
+  DB_NAME: "facil_solidario"
+  SENDGRID_API_EMAIL: "noreply@facil-solidario.local"
