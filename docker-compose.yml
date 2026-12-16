@@ -1,0 +1,75 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: facil-solidario-db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - facil-solidario-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: caiocs/facil-solidario:latest
+    container_name: facil-solidario-db-init
+    restart: "no"
+    command: ["node", "scripts/init-db.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    networks:
+      - facil-solidario-net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: caiocs/facil-solidario:latest
+    container_name: facil-solidario-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY}
+      SENDGRID_API_EMAIL: ${SENDGRID_API_EMAIL}
+    ports:
+      - "3000:3000"
+    networks:
+      - facil-solidario-net
+
+volumes:
+  mysql_data:
+
+networks:
+  facil-solidario-net:
+    driver: bridge

@@ -266,6 +266,8 @@ class App {
         
                     Tenha um bom serviço!
                 `
+            }).catch(erro => {
+                console.error('Falha ao enviar o codigo de administrador:', erro.message);
             }); // envio no E-mail, o login e a senha do dia para acesso do admin
 
             this.storeAdminCode(dayLogin, dayPassword); // adiciono as informações do ADMIN no BD
