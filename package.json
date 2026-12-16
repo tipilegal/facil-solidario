@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest",
     "dev": "npx nodemon server.js",
-    "deploy": "git pull origin main && npm ci --omit=dev"
+    "deploy": "git pull origin main && npm ci --omit=dev",
+    "test:coverage": "jest --coverage",
+    "db:init": "node scripts/init-db.js"
   },
   "keywords": [],
   "author": "victorfreire7",
   "license": "Apache-2.0",
   "description": "",
   "dependencies": {
+    "@sendgrid/mail": "^8.1.6",
     "bcryptjs": "^3.0.2",
     "body-parser": "^2.2.0",
     "connect-flash": "^0.1.1",
@@ -23,13 +26,16 @@
     "express-session": "^1.18.2",
     "helmet": "^8.1.0",
     "mysql2": "^3.15.3",
+    "node-cron": "^4.2.1",
+    "random-string-generator": "^1.0.7",
     "sequelize": "^6.37.7",
     "validator": "^13.15.20"
   },
   "devDependencies": {
-    "@sendgrid/mail": "^8.1.6",
-    "node-cron": "^4.2.1",
-    "nodemon": "^3.1.10",
-    "random-string-generator": "^1.0.7"
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.10"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
