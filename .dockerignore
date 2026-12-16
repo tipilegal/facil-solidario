@@ -1,0 +1,13 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.env
+coverage
+tests
+jest.config.js
+.github
+k8s
+terraform
+ansible
+README.md
