@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   publish:
@@ -66,6 +67,7 @@ jobs:
           target: http://localhost:3000
           cmd_options: '-a -I -j'
           fail_action: false
+          allow_issue_writing: false
 
       - name: Logs do ambiente
         if: always()
