@@ -1,0 +1,16 @@
+services:
+  alvo:
+    build:
+      context: .
+    container_name: alvo-homologacao
+    privileged: true
+    ports:
+      - "2222:22"
+      - "3001:3000"
+    networks:
+      - facil-solidario
+
+networks:
+  facil-solidario:
+    name: facil-solidario-rede
+    external: true

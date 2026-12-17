@@ -1,0 +1,9 @@
+- name: Implanta o Facil Solidario na maquina provisionada
+  hosts: aplicacao
+  gather_facts: true
+
+  vars_files:
+    - group_vars/all/vault.yml
+
+  roles:
+    - aplicacao
