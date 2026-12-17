@@ -1,0 +1,4 @@
+imagem_aplicacao: caiocs/facil-solidario:latest
+diretorio_aplicacao: /opt/facil-solidario
+porta_aplicacao: 3000
+nome_container: facil-solidario

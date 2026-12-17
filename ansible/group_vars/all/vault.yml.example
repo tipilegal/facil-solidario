@@ -1,0 +1,8 @@
+# Este arquivo mostra quais variaveis o vault precisa conter.
+# O arquivo real, group_vars/all/vault.yml, fica criptografado com ansible-vault.
+#
+#   ansible-vault create group_vars/all/vault.yml
+#
+vault_senha_banco: troque-esta-senha
+vault_session_secret: troque-este-segredo
+vault_sendgrid_api_key: SG.chave-do-sendgrid
