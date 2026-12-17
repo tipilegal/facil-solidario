@@ -1,105 +1,61 @@
- 
-# Fácil Solidário 
-## https://facilsolidario.com.br
-<img src="./public/assets/img/readme/2.png">
-<img src="./public/assets/img/readme/3.png">
-<img src="./public/assets/img/readme/4.png">
+# Fácil Solidário
 
-<br>
+Esse repositório é um fork do [Fácil Solidário](https://github.com/victorfreire7/facil-solidario), um TCC feito na ETEC Professor Adhemar Batista Heméritas. A aplicação (Node, Express, Sequelize e MySQL) é dos autores originais. Eu peguei o projeto pra montar a parte de DevOps em volta dele, sem mexer na regra de negócio.
 
-# 🔎 Sobre o Projeto
-Fácil solidário é um trabalho de conclusão de curso desenvolvido na ETEC Professor Adhemar Batista Heméritas. 
+## O que eu fiz
 
-Este projeto tem como objetivo facilitar a doação de alimentos em instituições já existentes. Mantendo o sub-tema do trabalho sobre "Proteção de dados", utilizamos bibliotecas como: Bcrypt, CSRUF, Helmet, Validator e DotEnv para assegurar a integridade do usuário. Com auxilio da API SendGrid, esta aplicação consta com cadastro de duas etapas e um validador de senha, que contém uma criptografia com HASH antes de entrar no banco de dados.
+### Histórico do Git
 
-Para melhor controle e manipulação dos dados armazenados, o sistema consta também com um serviço administrativo, o qual com um acesso especial - automaticamente alterado e enviado diariamente para o E-mail da [solidariofacil@gmail.com](solidariofacil@gmail.com) - é possível confirmar a entrega da doação cadastrada.
+Comecei auditando o histórico. Não tinha credencial vazada (rodei o Gitleaks em todos os commits e não achou nada), mas tinha uns 5 MB de arquivo que nunca deveria ter sido versionado, e o `package-lock.json` estava no `.gitignore`, o que impedia o `npm ci` de rodar. Limpei com `git filter-repo` e reorganizei tudo em Gitflow, com features, releases e hotfixes. As versões estão nas tags, da `v1.0.0` até a `v1.3.0`. A `main` e a `develop` só aceitam mudança por PR e com o CI passando.
 
-<br>
-<br>
+### Docker
 
-# 💾 Diagrama do Banco de Dados
+O `Dockerfile` é multi-stage, roda com o usuário `node` e tem healthcheck. O `docker-compose.yml` sobe o MySQL, um container que cria as tabelas e a aplicação.
 
-<img src="./public/assets/img/readme/diagrama.png">
+Colocar a aplicação em container mostrou três bugs que já existiam:
 
-<br>
-<br>
+1. O SendGrid, o node-cron e o random-string-generator estavam em `devDependencies`. Instalando só as dependências de produção, a aplicação quebrava logo na primeira linha.
+2. A aplicação consulta a tabela de admins antes do `db.sync()` terminar. Resolvi com o `scripts/init-db.js`, que roda antes num container separado.
+3. O `sgMail.send()` não tinha `.catch()`, então uma chave inválida do SendGrid derrubava o Node inteiro. Esse foi o único ajuste que fiz no código da aplicação.
 
-# 👥 Responsáveis
+### Testes e pipeline
 
+São 11 testes com Jest nos middlewares de autenticação e CSRF.
 
-- [Victor Hugo](https://github.com/victorfreire7) (Back-End completo do projeto, criação banco de dados SQL, integração com API, Design UI/UX do projeto, Criação do logotipo, Deploy da aplicação)
-- [Isabella Cardoso](https://github.com/isacardosods) (Monografia completa do projeto, JavaScript Front-End do projeto, prototipação banco de dados SQL, Design UI/UX do projeto)
-- [Pietro Sousa](https://github.com/pietrooliveira17) (JavaScript Front-End do projeto, implementação da acessibilidade com SCSS, auxílio no Back-End)
-- [Ryan Santos](https://github.com/darkboat4) (Front-End completo do projeto, HTML e CSS do projeto, auxílio no gerenciamento do projeto)
-- [Mariana Mota](https://github.com/10121974) (Design UI/UX, desenvolvimento da campanha do projeto, desenvolvimento de imagens, conteúdo textual)
-- [Marcus Alberes](https://github.com/YoniAlice) (Formatação em ABNT na monografia, auxílio na prototipação do banco de dados SQL, conteúdo textual)
+O CI no GitHub Actions roda os testes, o Gitleaks, o Semgrep e o build da imagem com o Trivy. Se algum falhar, o merge fica bloqueado. O CD publica a imagem no Docker Hub, sobe em homologação, roda o OWASP ZAP contra ela e só vai pra produção depois de aprovação manual.
 
-<br>
-<br>
+### Kubernetes
 
-# 💻 Modo de iniciação:
+Os manifestos ficam em `k8s/` e eu testei num cluster kind com três nós. A aplicação roda com duas réplicas e probes de liveness, readiness e startup. O MySQL é um StatefulSet. Também tem Service, Ingress, ConfigMap, Secret, HPA (de 2 a 8 réplicas por CPU), ResourceQuota e LimitRange.
 
-- Após criar um clone deste repositório, dentro da pasta do mesmo, criar um arquivo '[.env](https://www.npmjs.com/package/dotenv)'.
+### Terraform e Ansible
 
+O Terraform usa o LocalStack e está dividido em três módulos: network, compute e database. O estado fica fora do repositório. Como o RDS é pago no LocalStack, o módulo database sobe o MySQL em container.
 
+O Ansible instala o Docker e sobe a aplicação na máquina criada pelo Terraform. O inventário é gerado a partir dos outputs do Terraform e os segredos ficam no Ansible Vault. O LocalStack não entrega uma máquina de verdade com SSH, então o `ansible/alvo` tem um container Ubuntu que faz esse papel.
 
-- Dentro do arquivo '.env' setar as seguintes variáveis: 
+Tem mais detalhe em [terraform/README.md](terraform/README.md) e [ansible/README.md](ansible/README.md).
 
-``` .env
-    PORT=
-    DB_NAME=
-    DB_USER=
-    DB_PASSWORD=
-    DB_PORT=
-    DB_HOST=
-    SESSION_SECRET=
-    SENDGRID_API_KEY=
-    SENDGRID_API_EMAIL=
-```
--  Após a criação do arquivo, atribuir as variáveis de acordo com os respectivos: Nome, Usuário, Senha, Porta e Host do seu banco de dados MySQL. O banco de dados pode ser criado usando [MySQL Workbench 8.0 CE](https://dev.mysql.com/downloads/workbench/). - Caso esteja em processo de desenvolvimento, não se esqueça de algum serviço semelhante ao [WampServer](https://wampserver.aviatechno.net/) ou [UsbWebServer](https://usbwebserver.yura.mk.ua/) -.
+## Rodando
 
-- Sendo "PORT" a porta local que seu servidor rodará.
+Com Docker:
 
-- E "SENDGRID_API_KEY=" a chave API SendGrid da Twilio para envio de emails. para mais informações, [Leia sobre aqui](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/quickstart-nodejs).
-
-- Em seguida, criar um Schema no seu banco de dados nomeado com o "DB_NAME=" setado anteriomente.
-
-- Ao terminar de configurar o seu Banco de Dados, abrir o Terminal do seu clone deste repositório e digitar as seguintes informações:
-
-``` bash
-npm i
+```bash
+cp .env.example .env
+docker compose up -d --build
 ```
 
-``` bash
-npm run dev
+Ajuste o `.env` antes de subir. A aplicação fica em http://localhost:3000.
+
+No Kubernetes:
+
+```bash
+kind create cluster --config k8s/kind-cluster.yaml
+kubectl apply -f k8s/0*.yaml
 ```
 
-- Feito isso, a aplicação estará rodando no seu [localhost](http://localhost).
+O HPA precisa do metrics-server instalado no cluster.
 
-<br>
-<br>
+## Projeto original
 
-# 🔒 Dependências:
-``` JSON
-  "dependencies": {
-    "bcryptjs": "^3.0.2",
-    "body-parser": "^2.2.0",
-    "connect-flash": "^0.1.1",
-    "cookie-parser": "^1.4.7",
-    "csurf": "^1.11.0",
-    "dotenv": "^17.2.3",
-    "ejs": "^3.1.10",
-    "express": "^5.1.0",
-    "express-session": "^1.18.2",
-    "helmet": "^8.1.0",
-    "mysql2": "^3.15.3",
-    "sequelize": "^6.37.7",
-    "validator": "^13.15.20"
-  },
-  "devDependencies": {
-    "@sendgrid/mail": "^8.1.6",
-    "node-cron": "^4.2.1",
-    "nodemon": "^3.1.10",
-    "random-string-generator": "^1.0.7"
-  }
-```
+A aplicação foi feita por [Victor Hugo](https://github.com/victorfreire7), [Isabella Cardoso](https://github.com/isacardosods), [Pietro Sousa](https://github.com/pietrooliveira17), [Ryan Santos](https://github.com/darkboat4), [Mariana Mota](https://github.com/10121974) e [Marcus Alberes](https://github.com/YoniAlice). O repositório original está em https://github.com/victorfreire7/facil-solidario e a licença continua a mesma, Apache 2.0.
