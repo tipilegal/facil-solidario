@@ -1,0 +1,164 @@
+- name: Instala as dependencias do Docker
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - python3-debian
+    state: present
+    update_cache: true
+  become: true
+
+- name: Cria o diretorio das chaves do apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Baixa a chave do repositorio do Docker
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+  become: true
+
+- name: Adiciona o repositorio do Docker
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_distribution_release }}"
+    components: stable
+    architectures: amd64
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+  become: true
+
+- name: Verifica se a maquina e um container
+  ansible.builtin.stat:
+    path: /.dockerenv
+  register: dentro_de_container
+
+- name: Cria o diretorio de configuracao do Docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Usa o driver vfs quando o Docker roda dentro de um container
+  ansible.builtin.copy:
+    content: |
+      {"storage-driver": "vfs"}
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  become: true
+  when: dentro_de_container.stat.exists
+
+- name: Instala o Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+  become: true
+
+- name: Verifica se o systemd gerencia os servicos
+  ansible.builtin.stat:
+    path: /run/systemd/system
+  register: systemd_presente
+
+- name: Garante que o Docker esta ativo pelo systemd
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  become: true
+  when: systemd_presente.stat.exists
+
+- name: Verifica se o Docker responde sem o systemd
+  ansible.builtin.command:
+    cmd: docker info
+  register: docker_responde
+  changed_when: false
+  failed_when: false
+  become: true
+  when: not systemd_presente.stat.exists
+
+- name: Sobe o daemon do Docker sem o systemd
+  ansible.builtin.shell:
+    cmd: nohup dockerd >/var/log/dockerd.log 2>&1 &
+  become: true
+  when:
+    - not systemd_presente.stat.exists
+    - docker_responde.rc != 0
+
+- name: Espera o Docker aceitar comandos
+  ansible.builtin.command:
+    cmd: docker info
+  register: docker_pronto
+  until: docker_pronto.rc == 0
+  retries: 15
+  delay: 2
+  changed_when: false
+  become: true
+  when: not systemd_presente.stat.exists
+
+- name: Cria o diretorio da aplicacao
+  ansible.builtin.file:
+    path: "{{ diretorio_aplicacao }}"
+    state: directory
+    mode: "0750"
+  become: true
+
+- name: Escreve o arquivo de ambiente
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ diretorio_aplicacao }}/.env"
+    mode: "0640"
+  become: true
+  notify: Reinicia a aplicacao
+
+- name: Escreve o compose da aplicacao
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ diretorio_aplicacao }}/docker-compose.yml"
+    mode: "0640"
+  become: true
+  notify: Reinicia a aplicacao
+
+- name: Descobre a imagem ja baixada
+  ansible.builtin.command:
+    cmd: docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' {{ imagem_aplicacao }}
+  register: imagem_antes
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Baixa a imagem da aplicacao
+  ansible.builtin.command:
+    cmd: docker pull {{ imagem_aplicacao }}
+  register: resultado_pull
+  changed_when: "'Downloaded newer image' in resultado_pull.stdout or imagem_antes.rc != 0"
+  become: true
+
+- name: Sobe a aplicacao
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ diretorio_aplicacao }}"
+  register: resultado_compose
+  changed_when: "'Started' in resultado_compose.stderr or 'Created' in resultado_compose.stderr"
+  become: true
+
+- name: Espera a aplicacao responder
+  ansible.builtin.uri:
+    url: "http://localhost:{{ porta_aplicacao }}/"
+    status_code: 200
+  register: resposta
+  until: resposta.status == 200
+  retries: 30
+  delay: 5

@@ -1,0 +1,5 @@
+- name: Reinicia a aplicacao
+  ansible.builtin.command:
+    cmd: docker compose up -d --force-recreate
+    chdir: "{{ diretorio_aplicacao }}"
+  become: true

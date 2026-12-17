@@ -1,6 +1,3 @@
-# O RDS e um recurso pago no LocalStack, entao o banco sobe como container.
-# A rede e os grupos de seguranca continuam vindo do modulo network.
-
 resource "docker_image" "mysql" {
   name = "mysql:8.0"
 }
