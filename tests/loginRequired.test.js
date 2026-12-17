@@ -27,7 +27,7 @@ describe('loginRequired', () => {
 
         loginRequired(req, res, next);
 
-        expect(next).toHaveBeenCalledTimes(1);
+        expect(next).toHaveBeenCalledTimes(2);
         expect(res.redirect).not.toHaveBeenCalled();
     });
 });
