@@ -11,12 +11,10 @@ module "network" {
 module "database" {
   source = "./modules/database"
 
-  nome_projeto       = var.nome_projeto
-  id_subredes        = [module.network.id_subrede_privada, module.network.id_subrede_publica]
-  id_grupo_seguranca = module.network.id_grupo_seguranca_banco
-  nome_banco         = var.nome_banco
-  usuario_banco      = var.usuario_banco
-  senha_banco        = var.senha_banco
+  nome_projeto  = var.nome_projeto
+  nome_banco    = var.nome_banco
+  usuario_banco = var.usuario_banco
+  senha_banco   = var.senha_banco
 }
 
 module "compute" {

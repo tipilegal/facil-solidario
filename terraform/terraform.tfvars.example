@@ -1,1 +1,4 @@
+# A senha precisa ser a mesma de vault_senha_banco em
+# ansible/group_vars/all/vault.yml, porque o Terraform cria o banco e o
+# Ansible configura a aplicacao que vai se conectar nele.
 senha_banco = "troque-esta-senha"

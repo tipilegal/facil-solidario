@@ -1,7 +1,15 @@
 output "endereco" {
-  value = aws_db_instance.principal.address
+  value = docker_container.mysql.name
 }
 
 output "porta" {
-  value = aws_db_instance.principal.port
+  value = var.porta_banco
+}
+
+output "rede" {
+  value = docker_network.interna.name
+}
+
+output "porta_interna" {
+  value = 3306
 }

@@ -1,22 +1,50 @@
-resource "aws_db_subnet_group" "principal" {
-  name       = "${var.nome_projeto}-subredes-banco"
-  subnet_ids = var.id_subredes
+# O RDS e um recurso pago no LocalStack, entao o banco sobe como container.
+# A rede e os grupos de seguranca continuam vindo do modulo network.
+
+resource "docker_image" "mysql" {
+  name = "mysql:8.0"
 }
 
-resource "aws_db_instance" "principal" {
-  identifier             = "${var.nome_projeto}-mysql"
-  engine                 = "mysql"
-  engine_version         = "8.0"
-  instance_class         = "db.t3.micro"
-  allocated_storage      = 20
-  db_name                = var.nome_banco
-  username               = var.usuario_banco
-  password               = var.senha_banco
-  db_subnet_group_name   = aws_db_subnet_group.principal.name
-  vpc_security_group_ids = [var.id_grupo_seguranca]
-  skip_final_snapshot    = true
+resource "docker_volume" "dados" {
+  name = "${var.nome_projeto}-dados-mysql"
+}
 
-  tags = {
-    Name = "${var.nome_projeto}-mysql"
+resource "docker_network" "interna" {
+  name = "${var.nome_projeto}-rede"
+}
+
+resource "docker_container" "mysql" {
+  name    = "${var.nome_projeto}-mysql"
+  image   = docker_image.mysql.image_id
+  restart = "unless-stopped"
+
+  command = ["--default-authentication-plugin=mysql_native_password"]
+
+  env = [
+    "MYSQL_DATABASE=${var.nome_banco}",
+    "MYSQL_USER=${var.usuario_banco}",
+    "MYSQL_PASSWORD=${var.senha_banco}",
+    "MYSQL_ROOT_PASSWORD=${var.senha_banco}",
+  ]
+
+  networks_advanced {
+    name = docker_network.interna.name
+  }
+
+  ports {
+    internal = 3306
+    external = var.porta_banco
+  }
+
+  volumes {
+    volume_name    = docker_volume.dados.name
+    container_path = "/var/lib/mysql"
+  }
+
+  healthcheck {
+    test     = ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+    interval = "10s"
+    timeout  = "5s"
+    retries  = 10
   }
 }

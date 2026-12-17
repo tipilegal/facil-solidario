@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~> 3.0"
+    }
   }
 
   backend "local" {
@@ -24,8 +28,9 @@ provider "aws" {
 
   endpoints {
     ec2 = var.endpoint_localstack
-    rds = var.endpoint_localstack
     iam = var.endpoint_localstack
     sts = var.endpoint_localstack
   }
 }
+
+provider "docker" {}
